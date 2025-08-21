@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign Up Flow</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <div id="phone-form" class="form-container">
+            <h2>Enter Your Phone Number</h2>
+            <form id="phoneNumberForm">
+                <div class="form-group">
+                    <label for="phoneNumber">Phone Number:</label>
+                    <input type="tel" id="phoneNumber" name="phoneNumber" placeholder="Enter your phone number" required>
+                </div>
+                <button type="submit" class="btn">Continue</button>
+            </form>
+        </div>
+
+        <div id="verification-form" class="form-container hidden">
+            <h2>Enter Verification Code</h2>
+            <p>We've sent a verification code to your phone number.</p>
+            <form id="verificationForm">
+                <div class="form-group">
+                    <label for="verificationCode">Verification Code:</label>
+                    <input type="text" id="verificationCode" name="verificationCode" placeholder="Enter verification code" maxlength="20" required>
+                </div>
+                <button type="submit" class="btn">Verify</button>
+            </form>
+        </div>
+
+        <div id="success-message" class="form-container hidden">
+            <h2>Verification Successful!</h2>
+            <p>Your phone number has been verified successfully.</p>
+            <button id="startOver" class="btn">Start Over</button>
+        </div>
+    </div>
+
+    <script src="client.js"></script>
+</body>
+</html>
