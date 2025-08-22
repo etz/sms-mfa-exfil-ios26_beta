@@ -1,105 +1,135 @@
-# SMS MFA Exfil Proof of Concept (iOS 26 Preview)
+# SMS MFA Exfiltration Proof-of-Concept (iOS 26 Beta)
 
-This proof-of-concept (PoC) demonstrates a potential security issue introduced in **iOS 26 Beta** relating to the handling of inbound SMS messages.
+## Overview
 
-SMS messages received from numbers not saved in the device’s Contacts (and/or other criteria) are considered to be **“Unknown Senders”** and are treated uniquely. Messages received from **“Unknown Senders”** do not generate a push notification on the device when received and are not immediately visible when opening the iMessage app.  
+This proof-of-concept (PoC) demonstrates how changes introduced in **iOS 26 Beta** can inadvertently enable the exfiltration of SMS-based multi-factor authentication (MFA) codes.
 
-Simutaneously, iOS will continue to parse incoming SMS from **“Unknown Senders”** for one-time passcodes (OTPs) used in multi-factor authentication (MFA), making them available to applications via the system Autofill feature. The combination of **silent delivery** and **autofill availability** may allow adversaries to socially engineer users into inadvertently providing OTPs intended for legitimate services.  
+In iOS 26 Beta:
 
----
+* **Message Filtering**: SMS messages from numbers not in Contacts (and other criteria) are classified as **“Unknown Senders.”** These messages are silently delivered (no push notification) and are not immediately visible in the Messages app.
+* **OTP Autofill**: Despite this silent treatment, iOS continues to parse OTPs in such messages and exposes them to applications via the system keyboard autofill feature.
 
-## Vulnerability Summary  
-
-This PoC highlights how the interaction between two distinct components of iOS 26 designed to increase user conveinence could exfiltrate MFA codes from unsuspecting users in as little as 5 taps:  
-
-1. **Silent SMS Delivery** → SMS from unknown senders is received without user notification  
-2. **Autofill Parsing** → The OTP extraction and Autofill functionality processes these messages and suggests them as inputs to the user
+When combined, these behaviors allow adversaries to social engineer victims into supplying valid MFA codes without the victim ever seeing the original SMS message.
 
 ---
 
-## Attack Sequence Diagram  
+## Vulnerability Summary
+
+An attacker-controlled web application can harvest an MFA one-time passcode (OTP) from a victim in as few as **four interactions**:
+
+1. Victim navigates to a malicious website or app.
+2. Victim provides their phone number.
+3. Victim focuses on an OTP input field displayed by the attacker.
+4. Victim accepts the OTP suggestion provided by iOS Autofill.
+
+The OTP is then transmitted directly into the attacker-controlled form and relayed to the legitimate service.
+
+---
+
+## Technical Details
+
+1. **Environment Setup**
+
+   * Victim visits a malicious web page or app.
+   * Attacker fingerprinting detects the presence of iOS 26.
+   * Victim is prompted for their mobile number; iOS Autofill may even suggest it.
+
+2. **MFA Request Initiation**
+
+   * Attacker uses the collected number to trigger an OTP challenge from a legitimate service.
+   * The service sends an SMS OTP to the victim’s iOS device.
+   * iOS parses the OTP silently (no user notification, message hidden under “Unknown Senders”).
+
+3. **Credential Harvesting**
+
+   * Attacker presents a counterfeit MFA input field.
+   * Victim focuses on the input.
+   * iOS Autofill offers the OTP to the victim.
+   * Victim accepts the suggestion, which is autofilled into the attacker-controlled field.
+
+4. **Attack Completion**
+
+   * Attacker captures the OTP and submits it to the legitimate service.
+   * The service validates the OTP and grants session access.
+
+---
+
+## Attack Sequence Diagram
 
 ```mermaid
 sequenceDiagram
-    %% Participants
-    participant V as End-User (Victim)
-    participant iOS as Apple Device (iOS 26 Beta)
-    participant MA as Malicious Web Application
-    participant LS as Legitimate Service 
+  actor Victim
+  participant iOS as iOS Device (26 Beta)
+  participant Attacker as Malicious WebApp
+  participant Service as Legitimate Service
 
-    %% Phase 1 — Environment Setup
-    rect rgb(30, 60, 120)
-    Note over V, MA: Phase 1 — Environment Setup
-    V->>MA: Navigates to malicious website/application
-    MA->>iOS: Queries user agent string
-    iOS->>MA: Responds with iOS 26 user agent
-    MA->>V: Prompts for mobile phone number
-    iOS->>V: Autofill suggests stored phone number
-    V->>MA: Provides phone number
-    MA->>MA: Stores victim’s phone number
-    end
+  Note over Victim, Attacker: Phase 1 — Setup
+  Victim ->> Attacker: Opens malicious website
+  Attacker ->> iOS: Queries user agent
+  iOS ->> Attacker: Returns iOS 26 identifier
+  Attacker ->> Victim: Prompts for phone number
+  iOS ->> Victim: Suggests stored number via Autofill
+  Victim ->> Attacker: Provides number
 
-    %% Phase 2 — MFA Request Initiation
-    rect rgb(90, 30, 60)
-    Note over V, LS: Phase 2 — MFA Request Initiation
-    MA->>LS: Initiates authentication using victim’s phone number
-    LS->>iOS: Sends SMS-based OTP (e.g., "For <Bank>. Do not use anywhere else. 123456")
-    iOS->>iOS: Intercepts SMS, parses OTP
-    iOS->>iOS: Classified as “Unknown Sender”, push notification prevented
-    end
+  Note over Victim, Service: Phase 2 — MFA Request
+  Attacker ->> Service: Initiates login with victim’s number
+  Service ->> iOS: Sends SMS OTP
+  iOS ->> iOS: Parses OTP silently (Unknown Sender)
 
-    %% Phase 3 — Credential Harvesting
-    rect rgb(30, 90, 30)
-    Note over V, MA: Phase 3 — Credential Harvesting
-    MA->>V: Displays counterfeit MFA input form
-    V->>iOS: Focuses MFA input field
-    iOS->>V: Suggests OTP via Autofill
-    V->>iOS: Accepts Autofill selection
-    iOS->>MA: Autofills OTP into malicious form
-    end
+  Note over Victim, Attacker: Phase 3 — Harvesting
+  Attacker ->> Victim: Displays counterfeit MFA input
+  Victim ->> iOS: Focuses input field
+  iOS ->> Victim: Offers OTP via Autofill
+  Victim ->> iOS: Accepts suggestion
+  iOS ->> Attacker: Autofills OTP into malicious form
 
-    %% Phase 4 — Attack Completion
-    rect rgb(90, 30, 30)
-    Note over V, LS: Phase 4 — Attack Completion
-    MA->>MA: Captures valid OTP
-    MA->>LS: Submits OTP
-    LS->>MA: Grants unauthorized access
-    end
-
-    %% Outcome
-    Note over V, LS: Outcome → Victim unknowingly provides MFA code, enabling adversary access to legitimate service
+  Note over Victim, Service: Phase 4 — Completion
+  Attacker ->> Service: Submits OTP
+  Service ->> Attacker: Grants session
+  Note over Victim, Service: Outcome — Unauthorized access enabled
 ```
 
 ---
 
-## Setup / Installation
+## Impact
 
-### Requirements
-
-* **Node.js** v12+
-* **npm** v6+
-* **iOS 26 Beta device** (required for full demonstration)
-
----
-
-### Running with Docker
-
-1. Clone the repository or download the source code
-2. Build and start using Docker Compose:
-
-```bash
-docker-compose up --build
-```
-
-3. Access the application using your iOS 26 Beta device on "<IP_ADDRESS>:3000"
+* **Affected Platforms:** iOS 26 Beta (tested).
+* **Attack Complexity:** Low; requires only social engineering and a malicious web application.
+* **User Interaction:** Four taps from victim.
+* **Impact:** Unauthorized account access at targeted services relying solely on SMS OTPs.
 
 ---
 
-## Disclosure / Ethical Use
+## Mitigations
 
-This repository is provided **strictly for educational and research purposes**.
-By using this code, you agree to use it **only in controlled environments** for testing, analysis, and/or demonstration.
+* **For Users:**
 
-## Preview
+  * Do not rely solely on SMS OTP for MFA. Prefer app-based authenticators or hardware tokens.
+  * Be cautious when websites request re-entry of MFA codes outside expected flows.
 
-<img src="preview.png" alt="iOS 26 Preview Autofills Legitimate Service OTP on Malicious App" width="70%">
+* **For Developers / Services:**
+
+  * Encourage phishing-resistant MFA (WebAuthn, authenticator apps, FIDO2 keys).
+  * Warn users against entering OTPs into untrusted apps or sites.
+
+* **For Apple:**
+
+  * Consider suppressing OTP autofill for messages classified as “Unknown Senders.”
+  * Provide users with clearer UI indications when OTP autofill originates from filtered messages.
+
+---
+
+## Ethical Use
+
+This repository and proof-of-concept are provided **strictly for educational and research purposes.**
+By using this repository, you agree to operate only in controlled environments for testing, analysis, and security awareness.
+
+---
+
+## References
+
+* Apple: [Automatically fill in SMS passcodes on iPhone](https://support.apple.com/guide/iphone/automatically-fill-in-sms-passcodes-iphc89a3a3af/ios)
+* Apple: [Block, filter, and report messages on iPhone](https://support.apple.com/guide/iphone/block-filter-and-report-messages-iph203ab0be4/ios)
+* AppleInsider: [Message filtering in iOS 26 upsetting politicians](https://appleinsider.com/articles/25/07/29/message-filtering-in-ios-26-upsetting-politicians-that-want-to-annoy-iphone-customers)
+
+---
