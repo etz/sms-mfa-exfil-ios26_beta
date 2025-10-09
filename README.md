@@ -1,8 +1,8 @@
-# SMS MFA Exfiltration Proof-of-Concept (iOS 26 Beta)
+# SMS MFA Exfiltration Proof-of-Concept (iOS 26.0 Beta build 23A5326a)
 
 ## Overview
 
-This proof-of-concept (PoC) demonstrates how changes introduced in **iOS 26 Beta** can inadvertently enable the exfiltration of SMS-based multi-factor authentication (MFA) codes.
+This proof-of-concept (PoC) demonstrates how changes introduced in **iOS 26 Beta** (identified in build 23A5326a) can inadvertently enable the exfiltration of SMS-based multi-factor authentication (MFA) codes. This vulnerability was patched with iOS 26.0 build 23A5336a.
 
 In iOS 26 Beta:
 
@@ -131,5 +131,6 @@ By using this repository, you agree to operate only in controlled environments f
 * Apple: [Automatically fill in SMS passcodes on iPhone](https://support.apple.com/guide/iphone/automatically-fill-in-sms-passcodes-iphc89a3a3af/ios)
 * Apple: [Block, filter, and report messages on iPhone](https://support.apple.com/guide/iphone/block-filter-and-report-messages-iph203ab0be4/ios)
 * AppleInsider: [Message filtering in iOS 26 upsetting politicians](https://appleinsider.com/articles/25/07/29/message-filtering-in-ios-26-upsetting-politicians-that-want-to-annoy-iphone-customers)
+* BetaWiki: [iOS 26.0 build 23A5326a](https://betawiki.net/wiki/IOS_26.0_build_23A5326a)
 
 ---
